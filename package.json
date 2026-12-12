@@ -1,13 +1,19 @@
 {
   "name": "destination-manager",
   "version": "0.2.0",
-  "release_version": "2026.12.11.00.10",
+  "release_version": "2026.12.12.10.16",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "bash scripts/build.sh && npm run validate:artifact",
     "validate:artifact": "node scripts/validate-artifact.mjs",
     "test": "node tests/worker.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "^2.3.0",
+    "esbuild": "^0.27.2"
   }
 }

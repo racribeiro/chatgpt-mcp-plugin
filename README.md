@@ -1,48 +1,44 @@
 # Destination Manager
 
-A private MCP gateway for registering API and MCP destinations per authenticated user. It can discover operations from MCP servers and JSON OpenAPI documents.
+Gateway MCP para registar destinos MCP, OpenAPI ou híbridos. Um registo tem de indicar pelo menos um endpoint; pode indicar ambos. O catálogo conserva as ferramentas MCP e as operações OpenAPI por origem, com schemas, descrições e formatos de chamada.
 
-## Features
+## Configuração
 
-- Register and remove destinations through the web interface or MCP tools.
-- Discover and list every operation announced by a configured MCP server. An optional query filters the list.
-- Read OpenAPI GET operations and create sessions through the explicitly supported `POST /api/sessions` operation.
-- Submit prompts and terminal input through supported MCP operations. Writes require explicit confirmation.
-- Store destination credentials encrypted in the database.
+Use a interface do Site ou `add_destination`. Os campos MCP e OpenAPI são opcionais individualmente, mas não podem ficar ambos vazios. `list_destinations` apresenta todos os destinos e operações; o filtro é opcional. `refresh_destination` atualiza um destino e `refreshb` atualiza todos. `remove_destination` remove um destino.
 
-Other remote write operations remain visible in discovery results but are marked when this gateway does not support executing them.
+Autenticação disponível:
 
-## Authentication
+- **Bearer**, **API key**, **Basic** ou **sem autenticação**.
+- **OAuth 2.0 client credentials** para destinos configurados com credenciais de cliente.
+- **OAuth no browser** para MCP: inicia authorization code com PKCE, valida o callback e guarda tokens cifrados. Tokens expirados são renovados quando existe refresh token; caso contrário, é necessária nova autorização.
 
-The interface supports no authentication, Bearer tokens, API keys, Basic authentication, and OAuth 2.0 client credentials. For destinations with separate HTTP and MCP APIs, configure their URLs and credentials independently. Credentials are encrypted before storage and are not returned by the administration API.
+Credenciais e tokens são cifrados com AES-GCM antes de serem guardados em D1. A chave `DESTINATION_ENCRYPTION_KEY` é um segredo do Site; nunca a guardes no repositório.
 
-## Development
+## Operações
 
-Requires Node.js 22 or later. No external package dependencies are required.
+`execute` só pode chamar operações OpenAPI GET ou ferramentas MCP que anunciem `readOnlyHint: true` e estejam na allowlist local do destino. `set_read_allowlist` altera essa allowlist. As operações de escrita MCP são listadas com os respetivos schemas, mas não são executadas por `execute`. As operações de escrita específicas do Screen Manager continuam disponíveis através de ferramentas próprias com confirmação.
+
+`write_project_file` cria ficheiros no projeto mapeado para a sessão Screen Manager. Para substituir um ficheiro, leia-o primeiro e forneça o `expected_sha256` atual. O Destination Manager valida caminhos relativos e delega permissões, escrita atómica e comparação SHA-256 ao Screen Manager. `send_input` aceita `inputs` como lista ordenada de strings e `delay_ms` (200 ms por omissão), além do formato anterior enquanto o destino ainda o anunciar. Endpoints HTTPS aceitam porta explícita quando necessária; consulte [docs/home-assistant-mcp.md](docs/home-assistant-mcp.md) para configurar o Home Assistant em `/api/mcp` com ligação direta na porta 8123 ou reverse proxy.
+Uma atualização falhada mantém o último catálogo dessa origem marcado como desatualizado. Ferramentas desse catálogo não podem ser executadas até uma atualização bem-sucedida. Alterações materiais ao catálogo invalidam as autorizações locais correspondentes.
+
+## Segurança e armazenamento
+
+- Os endpoints e servidores OAuth têm de usar HTTPS público. URLs locais/privados e redirecionamentos são bloqueados.
+- A descoberta MCP usa o SDK oficial, negocia versões atuais e anteriores, percorre páginas com limites e mantém schemas e anotações.
+- Erros JSON-RPC remotos são devolvidos com código, mensagem e dados originais.
+- Respostas remotas têm limites de tamanho e timeout; cabeçalhos de autenticação não são registados.
+
+## Desenvolvimento
+
+Requer Node.js 22 ou superior. Instala as dependências do projeto com `npm install`.
 
 ```sh
 npm test
 npm run build
 ```
 
-## Deploy as a ChatGPT MCP Site
+Os testes usam destinos MCP e OAuth simulados. O build cria o bundle em `dist/server/` e valida o manifesto em `dist/.openai/hosting.json`.
 
-This project is deployed as a ChatGPT Site that hosts an MCP server. The GitHub repository contains the source; deploying a Site is a separate step and does not publish the repository as a ChatGPT directory listing.
+## Publicação
 
-### First deployment
-
-1. Fork or clone this repository and open it as the source for a Site in ChatGPT. See [Manage a Site](https://learn.chatgpt.com/docs/sites/managing-a-site) for the current Site workflow.
-2. Set `.openai/hosting.json`'s `project_id` to the identifier for your Site. Keep the `mcp` capability and `d1: "DB"` binding. The provided identifier is only a placeholder.
-3. Configure the Site's D1 database binding named `DB` and apply `drizzle/0000_destinations.sql` to that database.
-4. Add `DESTINATION_ENCRYPTION_KEY` as a secret in the Site environment. Generate a fresh 32-byte key and encode it as Base64; do not put the key in this repository, the manifest, or build output. Back it up securely because stored credentials cannot be decrypted without the same key.
-5. In the source checkout, run `npm test` and `npm run build`. Commit and push the source changes, then sync the Site source to that commit.
-6. In the Site deployment interface, save a version for the synced commit and deploy that saved version. Saving and deploying are distinct steps; confirm the Site reports the deployed version and note its MCP URL.
-7. Connect to the deployed server at `https://<your-site-host>/mcp`. In ChatGPT, add it as a custom MCP server using the current [custom MCP server setup](https://developers.openai.com/api/docs/guides/custom-mcp-server?site_locale=en) instructions. Test `tools/list` and the read-only discovery tools before configuring write operations.
-
-### Updating a deployment
-
-For each release, update both `release_version` in `package.json` and the version in `worker/version.js`. Use the timestamp format `YYYY.MM.DD.HH.MM` in the deployment's timezone, and keep both values identical. Then run the checks above, commit and push, sync the Site source, save a new Site version, and deploy that saved version. Verify the deployed version in the Site interface and call the MCP endpoint after deployment.
-
-Site controls and labels can change; consult the linked OpenAI documentation for the current interface. The Site hosting manifest and its associated Git commit determine what is deployed.
-
-Never commit real credentials, customer-specific URLs, or deployment identifiers to a public repository.
+Em instalações existentes, o Worker aplica de forma aditiva as alterações de schema na primeira chamada à API de administração ou a uma ferramenta MCP. `drizzle/0004_native_mcp_catalog.sql` documenta a migração equivalente para execução manual. Configura `DESTINATION_ENCRYPTION_KEY` com 32 bytes codificados em Base64. Depois publica o Site pelo fluxo de Sites; a publicação atualiza o plugin MCP associado. Não coloques tokens, chaves ou credenciais no repositório, issues ou chat.

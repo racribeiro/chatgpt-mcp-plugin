@@ -1,4 +1,4 @@
-const AUTH_TYPES = new Set(["none", "bearer", "api_key", "basic", "oauth2_client_credentials"]);
+const AUTH_TYPES = new Set(["none", "bearer", "api_key", "basic", "oauth2_client_credentials", "oauth"]);
 const BLOCKED_HEADERS = new Set([
   "authorization", "connection", "content-length", "cookie", "host", "origin",
   "proxy-authorization", "transfer-encoding", "upgrade",
@@ -20,19 +20,19 @@ export function getUserId(request) {
 
 export function validateEndpoint(value) {
   if (typeof value !== "string" || value.length > 2048) {
-    throw new AppError(400, "INVALID_ENDPOINT", "Enter a valid HTTPS MCP endpoint.");
+    throw new AppError(400, "INVALID_ENDPOINT", "Enter the full endpoint URL, for example https://ha.example.net/api/mcp.");
   }
   let url;
-  try { url = new URL(value); } catch { throw new AppError(400, "INVALID_ENDPOINT", "Enter a valid HTTPS MCP endpoint."); }
+  try { url = new URL(value); } catch { throw new AppError(400, "INVALID_ENDPOINT", "Enter the full endpoint URL, for example https://ha.example.net/api/mcp."); }
   const host = url.hostname.toLowerCase().replace(/\.$/, "");
   const ipLiteral = host.startsWith("[") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":");
   const privateName = host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")
     || host.endsWith(".internal") || host.endsWith(".test") || host.endsWith(".invalid")
     || host.endsWith(".example") || host === "metadata.google.internal";
-  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash
-      || (url.port && url.port !== "443") || ipLiteral || privateName) {
-    throw new AppError(400, "UNSAFE_ENDPOINT", "Use an HTTPS URL on a public hostname without credentials, query, or fragment.");
-  }
+  if (url.protocol !== "https:") throw new AppError(400, "UNSAFE_ENDPOINT", "Use a URL that starts with https://. HTTP endpoints are blocked.");
+  if (url.username || url.password) throw new AppError(400, "UNSAFE_ENDPOINT", "Remove the username or password from the URL. Configure authentication separately in the destination settings.");
+  if (url.search || url.hash) throw new AppError(400, "UNSAFE_ENDPOINT", "Remove the query string and fragment from the URL. Configure credentials separately in the destination settings.");
+  if (ipLiteral || privateName) throw new AppError(400, "UNSAFE_ENDPOINT", "Use a public DNS hostname. IP addresses and local hostnames are blocked; the hostname must resolve only to public IP addresses.");
   return url.href.replace(/\/$/, "");
 }
 
@@ -70,6 +70,8 @@ export function validateAuth(authType, credentials) {
     })(),
     password: requiredText(credentials.password, "a password"),
   };
+
+  if (authType === "oauth") return {};
 
   const tokenUrl = validateEndpoint(credentials.token_url);
   return {
@@ -119,5 +121,5 @@ export async function decryptCredentials(serialized, secret) {
 }
 
 export function authTypeLabel(authType) {
-  return ({ none: "None", bearer: "Bearer token", api_key: "API key", basic: "Basic", oauth2_client_credentials: "OAuth 2.0 client credentials" })[authType] ?? "Unknown";
+  return ({ none: "None", bearer: "Bearer token", api_key: "API key", basic: "Basic", oauth2_client_credentials: "OAuth 2.0 client credentials", oauth: "OAuth 2.1 (browser)" })[authType] ?? "Unknown";
 }

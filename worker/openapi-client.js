@@ -111,6 +111,9 @@ export async function discoverOpenApi(specUrl, authType, credentials, fetcher = 
       usedNames.add(rawName);
       operations.push({
         name: rawName,
+        source: "openapi",
+        operation_id: `openapi:${rawName}`,
+        remote_name: rawName,
         description: String(operation.description || operation.summary || "").slice(0, 1000),
         method: method.toUpperCase(),
         path,
