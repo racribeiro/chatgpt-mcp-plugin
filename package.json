@@ -1,7 +1,7 @@
 {
   "name": "destination-manager",
   "version": "0.2.0",
-  "release_version": "2026.12.11.00.10",
+  "release_version": "2026.12.14.02.11",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },
