@@ -1,5 +1,11 @@
 import { RELEASE_VERSION } from "./version.js";
 
+export function operationRiskClass(risk) {
+  if (risk === "read") return "read";
+  if (risk === "write") return "write";
+  return "";
+}
+
 export const page = `<!doctype html>
 <html lang="pt-PT">
   <head>
@@ -32,6 +38,7 @@ export const page = `<!doctype html>
       .destination code { display: block; color: #8bd5ff; margin: 5px 0; overflow-wrap: anywhere; }
       .destination .tools { color: #c4cfda; font-size: .95rem; }
       .operation.write { border-left: 3px solid #ff9a90; padding-left: 10px; }
+      .operation.read { border-left: 3px solid #72c7ff; padding-left: 10px; }
       .operation { border-top: 1px solid #354354; margin-top: 10px; padding-top: 10px; }
       .operation code { display: inline; margin: 0; }
       .destination-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -95,6 +102,7 @@ export const page = `<!doctype html>
     </main>
     <script>
       const $ = (id) => document.getElementById(id);
+      const operationRiskClass = ${operationRiskClass.toString()};
       let editingId = null;
       let destinations = [];
       const authType = $("auth-type");
@@ -136,7 +144,7 @@ export const page = `<!doctype html>
         destinations = body.destinations;
         const host = $("destinations");
         if (!destinations.length) { host.innerHTML = '<p class="muted">Sem destinos que correspondam ao filtro.</p>'; return; }
-        host.innerHTML = destinations.map((item) => '<article class="destination"><h3>' + esc(item.name) + '</h3><code>' + esc(item.openapi_url || item.endpoint) + '</code>' + (item.mcp_endpoint ? '<code>' + esc(item.mcp_endpoint) + '</code>' : '') + '<div class="tools">' + esc(item.auth_type_label) + ' · ' + (item.enabled ? 'ativo' : 'desativado') + ' · ' + item.tools.length + ' operações' + (item.has_credentials ? ' · credencial API protegida' : '') + (item.has_mcp_credentials ? ' · credencial MCP protegida' : '') + '</div>' + (item.tools.length ? item.tools.map((tool) => '<div class="operation' + (tool.risk === 'write' ? ' write' : '') + '"><strong>' + esc(tool.name) + '</strong> · <code>' + esc(tool.method ? tool.call_format : tool.name) + '</code>' + (tool.requires_confirmation ? ' · <strong>escrita; requer confirmação</strong>' : '') + (tool.execution_supported === false ? ' · <strong>listada; não executável por este plugin</strong>' : '') + '<div class="tools">' + esc(tool.description || 'Sem descrição na especificação.') + '</div></div>').join("") : '<div class="tools">Ainda não descobertas</div>') + '<div class="destination-actions"><button class="secondary" data-action="discover" data-id="' + esc(item.id) + '">Atualizar operações</button><button class="secondary" data-action="edit" data-id="' + esc(item.id) + '">Editar</button><button class="danger" data-action="delete" data-id="' + esc(item.id) + '">Remover destino</button></div></article>').join("");
+        host.innerHTML = destinations.map((item) => '<article class="destination"><h3>' + esc(item.name) + '</h3><code>' + esc(item.openapi_url || item.endpoint) + '</code>' + (item.mcp_endpoint ? '<code>' + esc(item.mcp_endpoint) + '</code>' : '') + '<div class="tools">' + esc(item.auth_type_label) + ' · ' + (item.enabled ? 'ativo' : 'desativado') + ' · ' + item.tools.length + ' operações' + (item.has_credentials ? ' · credencial API protegida' : '') + (item.has_mcp_credentials ? ' · credencial MCP protegida' : '') + '</div>' + (item.tools.length ? item.tools.map((tool) => '<div class="operation' + (operationRiskClass(tool.risk) ? ' ' + operationRiskClass(tool.risk) : '') + '"><strong>' + esc(tool.name) + '</strong> · <code>' + esc(tool.method ? tool.call_format : tool.name) + '</code>' + (tool.requires_confirmation ? ' · <strong>escrita; requer confirmação</strong>' : '') + (tool.execution_supported === false ? ' · <strong>listada; não executável por este plugin</strong>' : '') + '<div class="tools">' + esc(tool.description || 'Sem descrição na especificação.') + '</div></div>').join("") : '<div class="tools">Ainda não descobertas</div>') + '<div class="destination-actions"><button class="secondary" data-action="discover" data-id="' + esc(item.id) + '">Atualizar operações</button><button class="secondary" data-action="edit" data-id="' + esc(item.id) + '">Editar</button><button class="danger" data-action="delete" data-id="' + esc(item.id) + '">Remover destino</button></div></article>').join("");
       }
 
       function resetForm() {

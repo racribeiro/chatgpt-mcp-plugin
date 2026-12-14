@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { handleRequest } from "../worker/index.js";
 import { decryptCredentials, encryptCredentials, validateAuth, validateEndpoint } from "../worker/security.js";
 import { discoverRemoteTools } from "../worker/mcp-client.js";
+import { operationRiskClass, page } from "../worker/ui.js";
+import { RELEASE_VERSION } from "../worker/version.js";
 
 const encryptionKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 const userId = "test-user-1";
@@ -102,6 +104,18 @@ async function request(env, path, method = "GET", body, user = userId, fetcher =
 
 const checks = [];
 function check(name, run) { checks.push([name, run]); }
+
+check("operation cards show read and write risk consistently for OpenAPI and MCP", async () => {
+  for (const source of ["openapi", "mcp"]) {
+    assert.equal(operationRiskClass("read"), "read", `${source} read operation`);
+    assert.equal(operationRiskClass("write"), "write", `${source} write operation`);
+  }
+  assert.equal(operationRiskClass("unknown"), "");
+  assert.match(page, /\.operation\.write \{ border-left: 3px solid #ff9a90; padding-left: 10px; \}/);
+  assert.match(page, /\.operation\.read \{ border-left: 3px solid #72c7ff; padding-left: 10px; \}/);
+  assert.match(page, /operationRiskClass\(tool\.risk\)/);
+  assert.match(page, /const operationRiskClass = function operationRiskClass\(risk\)/);
+});
 
 check("endpoint and auth validation rejects insecure or malformed settings", async () => {
   assert.equal(validateEndpoint(endpoint), endpoint);
@@ -292,7 +306,7 @@ check("MCP connection is user-authenticated and registration tools are distinct"
   const unauthenticated = await handleRequest(new Request("https://site.test/mcp", { method: "POST", body: "{}" }), env);
   assert.equal(unauthenticated.status, 401);
   const discovery = await request(env, "/mcp", "POST", { jsonrpc: "2.0", id: "version", method: "server/discover" });
-  assert.equal((await discovery.json()).result._meta["io.modelcontextprotocol/serverInfo"].version, "2026.12.11.00.10");
+  assert.equal((await discovery.json()).result._meta["io.modelcontextprotocol/serverInfo"].version, RELEASE_VERSION);
   const response = await request(env, "/mcp", "POST", { jsonrpc: "2.0", id: "tools", method: "tools/list", params: {} });
   assert.deepEqual((await response.json()).result.tools.map((tool) => tool.name), ["add_destination", "create_screen", "send_input", "submit_prompt", "remove_destination", "list_destinations", "execute"]);
 });
